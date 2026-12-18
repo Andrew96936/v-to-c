@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phiên dịch Việt → Trung Phồn thể</title>
+  <title>Vietnamese → Traditional Chinese Live Translator</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -150,7 +150,7 @@
     #toggleBtn {
       background: var(--accent);
       color: #fff;
-      min-width: 210px;
+      min-width: 190px;
     }
 
     #toggleBtn:hover {
@@ -260,16 +260,16 @@
   <main class="app">
     <header>
       <div class="title-group">
-        <h1>Phiên dịch Việt → Trung Phồn thể</h1>
-        <p>Nhận diện giọng nói theo thời gian thực (vi-VN → zh-TW)</p>
+        <h1>Vietnamese → Traditional Chinese</h1>
+        <p>Real-time speech recognition and live translation (vi-VN → zh-TW)</p>
       </div>
       <div class="metrics">
         <div id="statusBadge" class="badge">
           <span class="status-dot"></span>
-          <span id="statusText">Sẵn sàng</span>
+          <span id="statusText">Ready</span>
         </div>
         <div class="badge latency">
-          Độ trễ: <strong id="latencyText">-- ms</strong>
+          Latency: <strong id="latencyText">-- ms</strong>
         </div>
       </div>
     </header>
@@ -277,26 +277,26 @@
     <div id="noticeBox" class="notice"></div>
 
     <div class="controls">
-      <button id="toggleBtn" type="button">Bắt đầu ghi âm</button>
-      <button id="clearBtn" type="button">Xóa màn hình</button>
+      <button id="toggleBtn" type="button">Start Recording</button>
+      <button id="clearBtn" type="button">Clear Screen</button>
     </div>
 
     <section class="panel" aria-live="polite">
       <div class="panel-header">
-        <span>Tiếng Trung Phồn thể (zh-TW)</span>
-        <span id="cacheInfo">Cache: 0 mục</span>
+        <span>Traditional Chinese (zh-TW)</span>
+        <span id="cacheInfo">Cache: 0 items</span>
       </div>
       <div id="zhOutput" class="output-zh">
-        <span class="placeholder">Bản dịch tiếng Trung Phồn thể sẽ hiển thị ở đây...</span>
+        <span class="placeholder">Traditional Chinese translation will appear here...</span>
       </div>
     </section>
 
     <section class="panel" aria-live="polite">
       <div class="panel-header">
-        <span>Tiếng Việt đã nhận diện (vi-VN)</span>
+        <span>Recognized Vietnamese (vi-VN)</span>
       </div>
       <div id="viOutput" class="output-vi">
-        <span class="placeholder">Nhấn "Bắt đầu ghi âm" và nói tiếng Việt...</span>
+        <span class="placeholder">Click "Start Recording" and speak Vietnamese...</span>
       </div>
     </section>
   </main>
@@ -343,7 +343,8 @@
     }
 
     function updateCacheInfo() {
-      cacheInfo.textContent = `Cache: ${translationCache.size} mục`;
+      const count = translationCache.size;
+      cacheInfo.textContent = `Cache: ${count} ${count === 1 ? "item" : "items"}`;
     }
 
     function escapeHtml(text) {
@@ -359,7 +360,7 @@
       const f = finalText.trim();
       const i = interimText.trim();
       if (!f && !i) {
-        viOutput.innerHTML = '<span class="placeholder">Nhấn "Bắt đầu ghi âm" và nói tiếng Việt...</span>';
+        viOutput.innerHTML = '<span class="placeholder">Click "Start Recording" and speak Vietnamese...</span>';
         return;
       }
       let html = "";
@@ -372,7 +373,7 @@
     function renderChinese(text) {
       const cleaned = (text || "").trim();
       if (!cleaned) {
-        zhOutput.innerHTML = '<span class="placeholder">Bản dịch tiếng Trung Phồn thể sẽ hiển thị ở đây...</span>';
+        zhOutput.innerHTML = '<span class="placeholder">Traditional Chinese translation will appear here...</span>';
         return;
       }
       zhOutput.textContent = cleaned;
@@ -404,24 +405,20 @@
         lastRequestedText = text;
         renderChinese(translationCache.get(text));
         latencyText.textContent = "0 ms (cache)";
-        if (isListening) {
-          setStatus("Đang lắng nghe...", "listening");
-        } else {
-          setStatus("Sẵn sàng");
-        }
+        setStatus(isListening ? "Listening..." : "Ready", isListening ? "listening" : "");
         return;
       }
 
       if (!isValidGasUrl()) {
-        setStatus("Chưa cấu hình GAS_URL", "warning");
-        showNotice('Vui lòng thay hằng số GAS_URL ở đầu thẻ <script> bằng URL Google Apps Script kết thúc bằng "/exec".');
+        setStatus("GAS_URL not set", "warning");
+        showNotice('Please replace GAS_URL at the top of the <script> tag with your Google Apps Script URL ending in "/exec".');
         return;
       }
 
       lastRequestedText = text;
       const requestId = ++activeRequestId;
       const startedAt = performance.now();
-      setStatus("Đang dịch...", "translating");
+      setStatus("Translating...", "translating");
 
       try {
         const separator = GAS_URL.includes("?") ? "&" : "?";
@@ -435,7 +432,7 @@
         const data = await response.json();
         const elapsed = Math.round(performance.now() - startedAt);
 
-        // Bỏ qua phản hồi cũ nếu người dùng đã nói câu mới hơn
+        // Ignore stale responses if a newer phrase was already requested
         if (requestId !== activeRequestId) return;
 
         if (data && data.status === "success" && typeof data.zh === "string") {
@@ -443,24 +440,24 @@
           updateCacheInfo();
           renderChinese(data.zh);
           latencyText.textContent = `${elapsed} ms`;
-          setStatus(isListening ? "Đang lắng nghe..." : "Đã dịch xong", isListening ? "listening" : "");
+          setStatus(isListening ? "Listening..." : "Translated", isListening ? "listening" : "");
         } else {
-          throw new Error(data && data.message ? data.message : "Phản hồi JSON không hợp lệ.");
+          throw new Error(data && data.message ? data.message : "Invalid JSON response.");
         }
       } catch (err) {
         if (requestId !== activeRequestId) return;
         const elapsed = Math.round(performance.now() - startedAt);
         latencyText.textContent = `${elapsed} ms`;
-        setStatus("Lỗi dịch thuật", "error");
-        showNotice(`Không thể dịch: ${err.message}`);
+        setStatus("Translation error", "error");
+        showNotice(`Translation failed: ${err.message}`);
       }
     }
 
     function initRecognition() {
       if (!SpeechRecognition) {
         toggleBtn.disabled = true;
-        setStatus("Trình duyệt không hỗ trợ", "error");
-        showNotice("Trình duyệt này không hỗ trợ Web Speech API. Vui lòng mở bằng Google Chrome hoặc Microsoft Edge.");
+        setStatus("Browser not supported", "error");
+        showNotice("This browser does not support the Web Speech API. Please use Google Chrome or Microsoft Edge.");
         return;
       }
 
@@ -471,9 +468,9 @@
 
       recognition.onstart = () => {
         isListening = true;
-        toggleBtn.textContent = "Dừng ghi âm";
+        toggleBtn.textContent = "Stop Recording";
         toggleBtn.classList.add("recording");
-        setStatus("Đang lắng nghe...", "listening");
+        setStatus("Listening...", "listening");
       };
 
       recognition.onresult = (event) => {
@@ -501,12 +498,12 @@
 
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           shouldRestart = false;
-          setStatus("Thiếu quyền micro", "error");
-          showNotice("Trình duyệt đã chặn quyền truy cập micro. Hãy cho phép micro rồi thử lại.");
+          setStatus("Microphone denied", "error");
+          showNotice("Microphone access was blocked. Please allow microphone permissions and try again.");
           return;
         }
 
-        setStatus(`Lỗi micro: ${event.error}`, "error");
+        setStatus(`Mic error: ${event.error}`, "error");
       };
 
       recognition.onend = () => {
@@ -515,14 +512,14 @@
           try {
             recognition.start();
           } catch (_) {
-            // Bỏ qua nếu đang chuyển trạng thái nhanh
+            // Ignore rapid state transition errors
           }
           return;
         }
-        toggleBtn.textContent = "Bắt đầu ghi âm";
+        toggleBtn.textContent = "Start Recording";
         toggleBtn.classList.remove("recording");
         if (!statusBadge.classList.contains("error")) {
-          setStatus("Đã dừng");
+          setStatus("Stopped");
         }
       };
     }
@@ -534,12 +531,12 @@
         showNotice("");
         shouldRestart = true;
         if (!isValidGasUrl()) {
-          showNotice('Lưu ý: Bạn chưa thay GAS_URL ở đầu thẻ <script> bằng URL kết thúc bằng "/exec".');
+          showNotice('Note: You have not replaced GAS_URL at the top of the <script> tag with a URL ending in "/exec".');
         }
         try {
           recognition.start();
         } catch (err) {
-          setStatus("Không thể bật micro", "error");
+          setStatus("Failed to start mic", "error");
           shouldRestart = false;
         }
       } else {
@@ -559,13 +556,13 @@
       latencyText.textContent = "-- ms";
       showNotice("");
       if (!isListening) {
-        setStatus("Sẵn sàng");
+        setStatus("Ready");
       }
     });
 
     initRecognition();
     if (!isValidGasUrl()) {
-      showNotice('Vui lòng thay const GAS_URL = "YOUR_GAS_URL"; ở đầu thẻ <script> bằng URL Google Apps Script của bạn.');
+      showNotice('Please replace const GAS_URL = "YOUR_GAS_URL"; at the top of the <script> tag with your Google Apps Script URL.');
     }
   </script>
 </body>
