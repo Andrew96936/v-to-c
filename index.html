@@ -432,7 +432,6 @@
         const data = await response.json();
         const elapsed = Math.round(performance.now() - startedAt);
 
-        // Ignore stale responses if a newer phrase was already requested
         if (requestId !== activeRequestId) return;
 
         if (data && data.status === "success" && typeof data.zh === "string") {
@@ -511,9 +510,7 @@
         if (shouldRestart) {
           try {
             recognition.start();
-          } catch (_) {
-            // Ignore rapid state transition errors
-          }
+          } catch (_) {}
           return;
         }
         toggleBtn.textContent = "Start Recording";
